@@ -24,7 +24,13 @@ concurrency:
 jobs:
   build-windows:
     name: Build .dll (MariaDB ${{ matrix.series }})
-    runs-on: windows-latest
+    # Pinned, not "windows-latest": GitHub moved that label to Windows Server
+    # 2025 with Visual Studio 2026 (2025-09), which doesn't install VS2022 at
+    # all, so our "Visual Studio 17 2022" CMake generator fails immediately
+    # with "could not find any instance of Visual Studio" — confirmed on the
+    # v1.3.1 tag run. windows-2022 is GitHub's own documented way to stay on
+    # VS2022 (see docs/DECISIONS.md D34).
+    runs-on: windows-2022
     strategy:
       fail-fast: false
       matrix:

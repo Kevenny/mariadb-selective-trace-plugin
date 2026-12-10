@@ -907,3 +907,47 @@ plugin doesn't support. Instead, downgrade TABLE mode on Windows from
 against the actual CI-built `.dll` (`windows.yml`, which builds against
 the real 11.4.4/12.3.2 source) on an officially supported server. FILE
 mode has no dependency on plugin services and is unaffected.
+
+## D34. `windows.yml`: pin `windows-2022`, not `windows-latest` — the label moved to VS2026
+
+The v1.3.1 tag push failed `windows.yml` again, on both matrix jobs, in ~1s
+at the "Configure" step — superficially the same signature as D32's quoting
+bug, but D32's fix was verified present in the pushed YAML. The actual log
+(the GitHub API refuses job logs without admin-on-repo auth, and the web UI
+needs login that wasn't available in-session; the user pulled it manually)
+showed a different, unrelated error:
+
+```
+CMake Error at CMakeLists.txt:40 (PROJECT):
+  Generator
+    Visual Studio 17 2022
+  could not find any instance of Visual Studio.
+```
+
+Confirmed (web search against GitHub's own changelog and the
+`actions/runner-images` release notes): the `windows-latest` label moved
+from Windows Server 2022 to **Windows Server 2025 with Visual Studio
+2026** (migration ran 2025-09; VS2026 lives under
+`C:\Program Files\Microsoft Visual Studio\18\Enterprise`, no VS2022
+anywhere on the image). Our CMake invocation hard-codes the
+`"Visual Studio 17 2022"` generator, which only matches an installed
+VS2022 — there is none anymore, hence the immediate, pre-build failure.
+This was never a bug in the plugin's CMake flags; `windows-latest` is a
+moving target GitHub explicitly reserves the right to re-point, and our
+Configure step reproduced successfully every time *locally*, against a
+machine that still has VS2022 installed — the drift only showed up on
+GitHub's own runner.
+
+**Fix**: `runs-on: windows-2022` instead of `windows-latest` — GitHub's
+own 2026-05-14 changelog names this exact label as the supported way to
+stay on VS2022. `windows-2022` has no announced removal date as of this
+writing, but it is a GA image under GitHub's "latest 2 OS versions" policy,
+so it is a candidate for retirement later; if `windows-2022` ever
+disappears, the real fix is bumping the CMake generator to whatever VS
+version replaces it (VS2026 → `"Visual Studio 18 2026"`, name unconfirmed),
+not chasing `-latest` again.
+
+**Not yet verified**: this fix was pushed without a live CI run to confirm
+it (no way to trigger `workflow_dispatch` or watch Actions without the
+user's GitHub login in this session) — re-check the next tag push or ask
+the user to dispatch it manually.
